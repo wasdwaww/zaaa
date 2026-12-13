@@ -1,4 +1,4 @@
-name: Build Zoom_ShareScreen EXE
+name: Build Zoom Share Screen EXE
 
 on:
   push:
@@ -21,13 +21,20 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          # Install PyInstaller and requests in one line to avoid errors
           pip install pyinstaller requests
           
+      - name: Find Python Script
+        id: find_script
+        run: |
+          $script = (Get-ChildItem -Filter *.py | Select-Object -First 1).Name
+          if (-not $script) { throw "No .py file found in repo root" }
+          Write-Host "Found script: $script"
+          echo "script_name=$script" >> $env:GITHUB_OUTPUT
+
       - name: Build EXE with PyInstaller
         run: |
-          # Ensure the script name matches your actual .py file
-          pyinstaller --onefile --noconsole --name Zoom_ShareScreen Zoom_ScreenShare.py
+          # Uses the variable from the previous step to ensure we get the right file
+          pyinstaller --onefile --noconsole --name Zoom_ShareScreen ${{ steps.find_script.outputs.script_name }}
 
       - name: Upload EXE artifact
         uses: actions/upload-artifact@v4
