@@ -11,7 +11,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v4
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -32,7 +32,7 @@ jobs:
           pyinstaller --onefile --noconsole --name Roblox_Logger roblox_logger.py
 
       - name: Upload EXE artifact
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v4
         with:
           name: Roblox_Logger
           path: dist/Roblox_Logger.exe
