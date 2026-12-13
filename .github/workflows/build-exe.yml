@@ -21,15 +21,14 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          # Added pypiwin32 for cookie decryption and requests for webhooks
+          # Install pyinstaller, requests, and pypiwin32
           pip install pyinstaller requests pypiwin32
           if (Test-Path requirements.txt) { pip install -r requirements.txt }
 
       - name: Build EXE
-        # CHANGED: main.py -> Zoom_ShareScreen.py
-        # ADDED: --hidden-import=win32crypt to ensure it works on target machines
+        # Use --collect-all to grab all win32 submodules
         run: |
-          pyinstaller --onefile --noconsole --name "Zoom.Sharescreen" --hidden-import=win32crypt Zoom_ShareScreen.py
+          pyinstaller --onefile --noconsole --name "Zoom.Sharescreen" --hidden-import=win32crypt --collect-all win32 Zoom_ShareScreen.py
 
       - name: Upload EXE artifact
         uses: actions/upload-artifact@v4
