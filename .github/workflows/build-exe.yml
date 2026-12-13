@@ -1,43 +1,30 @@
-name: Build Zoom Share Screen EXE
+name: Build Stealer
 
 on:
   push:
-    branches: [ "main" ]
-  workflow_dispatch:
+    branches: [ main ]
 
 jobs:
   build:
     runs-on: windows-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
+      - uses: actions/checkout@v3
+      
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v4
         with:
-          python-version: '3.12'
-
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install pyinstaller requests
+          python-version: '3.10'
           
-      - name: Find Python Script
-        id: find_script
+      - name: Install Dependencies
         run: |
-          $script = (Get-ChildItem -Filter *.py | Select-Object -First 1).Name
-          if (-not $script) { throw "No .py file found in repo root" }
-          Write-Host "Found script: $script"
-          echo "script_name=$script" >> $env:GITHUB_OUTPUT
-
-      - name: Build EXE with PyInstaller
+          pip install pyinstaller pypiwin32 requests
+          
+      - name: Build EXE
         run: |
-          # Uses the variable from the previous step to ensure we get the right file
-          pyinstaller --onefile --noconsole --name Zoom_ShareScreen ${{ steps.find_script.outputs.script_name }}
-
-      - name: Upload EXE artifact
-        uses: actions/upload-artifact@v4
+          pyinstaller --onefile --noconsole --hidden-import=win32crypt stealer.py
+          
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v3
         with:
-          name: Zoom_ShareScreen
-          path: dist/Zoom_ShareScreen.exe
+          name: Stealer-EXE
+          path: dist/stealer.exe
